@@ -684,8 +684,11 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-primary);
     background: var(--primary-color);
     border-color: var(--primary-color);
+<<<<<<< HEAD
     transform: translateY(-3px) scale(1.1);
     box-shadow: 0 5px 15px rgba(22, 187, 178, 0.3);
+=======
+>>>>>>> 8ebd20f135b1e63aaf4e9ef4de5de3ca270c2fb9
 }
 
 .contact-form {
