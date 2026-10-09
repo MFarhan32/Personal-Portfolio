@@ -1,143 +1,99 @@
-// Enforce top load & disable auto-scroll on refresh
-if (history.scrollRestoration) {
-    history.scrollRestoration = 'manual';
+'use strict';
+const menuButton = document.querySelector('.menu-toggle');
+const navigation = document.querySelector('#navigation');
+function closeMenu(returnFocus = false) {
+  menuButton.setAttribute('aria-expanded', 'false');
+  menuButton.setAttribute('aria-label', 'Open navigation');
+  navigation.classList.remove('open');
+  if (returnFocus) menuButton.focus();
 }
-
-window.addEventListener('load', () => {
-    // Scroll to absolute top immediately
-    window.scrollTo(0, 0);
-    // Strip hash from URL seamlessly if user refreshed while on a specific section
-    if (window.location.hash) {
-        history.replaceState(null, null, window.location.pathname + window.location.search);
-    }
+menuButton.addEventListener('click', () => {
+  const open = menuButton.getAttribute('aria-expanded') !== 'true';
+  menuButton.setAttribute('aria-expanded', String(open));
+  menuButton.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  navigation.classList.toggle('open', open);
+});
+navigation.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && navigation.classList.contains('open')) closeMenu(true); });
+document.addEventListener('click', event => { if (!event.target.closest('.header')) closeMenu(); });
+matchMedia('(min-width: 601px)').addEventListener('change', event => { if (event.matches) closeMenu(); });
+document.querySelector('#year').textContent = new Date().getFullYear();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+if ('IntersectionObserver' in window && !reducedMotion.matches) {
+  const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); }
+  }), {threshold: 0.08});
+  document.querySelectorAll('.reveal').forEach(el => { el.classList.add('reveal-ready'); observer.observe(el); });
+}
+const sections = [...document.querySelectorAll('main section[id]')];
+let scrollPending = false;
+function updateScroll() {
+  const distance = document.documentElement.scrollHeight - innerHeight;
+  document.querySelector('.scroll-progress').style.transform = `scaleX(${distance > 0 ? Math.min(scrollY / distance, 1) : 0})`;
+  let current = 'home';
+  sections.forEach(section => { if (section.getBoundingClientRect().top <= 160) current = section.id; });
+  document.querySelectorAll('nav a').forEach(link => {
+    const active = link.hash === `#${current}`;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
+  });
+  scrollPending = false;
+}
+window.addEventListener('scroll', () => { if (!scrollPending) { scrollPending = true; requestAnimationFrame(updateScroll); } }, {passive:true});
+window.addEventListener('resize', updateScroll);
+updateScroll();
+document.querySelector('.filters').hidden = false;
+document.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => {
+  document.querySelectorAll('.filter').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
+  let count = 0;
+  document.querySelectorAll('.project-card').forEach(card => {
+    card.hidden = button.dataset.filter !== 'all' && card.dataset.category !== button.dataset.filter;
+    if (!card.hidden) { count++; card.classList.add('visible'); }
+  });
+  document.querySelector('#filter-status').textContent = `${count} projects shown.`;
+  updateScroll();
+}));
+const form = document.querySelector('#contactForm');
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  const button = form.querySelector('button[type=submit]');
+  if (button.disabled) return;
+  const status = form.querySelector('.form-status');
+  if (form.elements._honey.value) return;
+  const original = button.innerHTML;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  button.disabled = true;
+  button.textContent = 'Sending…';
+  status.className = 'form-status';
+  status.textContent = 'Sending your message…';
+  try {
+    const response = await fetch('https://formsubmit.co/ajax/farhan.baloch9632@gmail.com', {
+      method:'POST', headers:{Accept:'application/json'}, body:new FormData(form), signal:controller.signal
+    });
+    const result = await response.json();
+    if (!response.ok || (result.success !== true && result.success !== 'true')) throw new Error('Submission failed');
+    status.classList.add('success');
+    status.textContent = 'Your message was submitted. Thank you for getting in touch!';
+    form.reset();
+  } catch (error) {
+    status.classList.add('error');
+    status.textContent = 'Your message could not be sent. Please try again or email me directly. Your text is still here.';
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = false;
+    button.innerHTML = original;
+  }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
-    // Set current year in footer
-    document.getElementById('year').textContent = new Date().getFullYear();
-
-    // Elements
-    const navbar = document.getElementById('navbar');
-    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-    const navLinks = document.getElementById('nav-links');
-    const navLinksItems = document.querySelectorAll('.nav-link');
-    const sections = document.querySelectorAll('section');
-    const fadeElements = document.querySelectorAll('.section-fade');
-
-    // Sticky Navbar Toggle
-    const handleScroll = () => {
-        if (window.scrollY > 50) {
-            navbar.classList.add('scrolled');
-        } else {
-            navbar.classList.remove('scrolled');
-        }
-
-        // Active link highlighting
-        let current = '';
-        sections.forEach(section => {
-            const sectionTop = section.offsetTop;
-            const sectionHeight = section.clientHeight;
-            if (window.pageYOffset >= (sectionTop - 200)) {
-                current = section.getAttribute('id');
-            }
-        });
-
-        navLinksItems.forEach(link => {
-            link.classList.remove('active');
-            if (link.getAttribute('href').includes(current)) {
-                link.classList.add('active');
-            }
-        });
-    };
-
-    window.addEventListener('scroll', handleScroll);
-
-    // Mobile Menu Toggle
-    mobileMenuBtn.addEventListener('click', () => {
-        navLinks.classList.toggle('active');
-        const icon = mobileMenuBtn.querySelector('i');
-        if (navLinks.classList.contains('active')) {
-            icon.classList.remove('fa-bars');
-            icon.classList.add('fa-xmark');
-        } else {
-            icon.classList.remove('fa-xmark');
-            icon.classList.add('fa-bars');
-        }
-    });
-
-    // Close mobile menu when clicking a link
-    navLinksItems.forEach(link => {
-        link.addEventListener('click', () => {
-            navLinks.classList.remove('active');
-            const icon = mobileMenuBtn.querySelector('i');
-            icon.classList.remove('fa-xmark');
-            icon.classList.add('fa-bars');
-        });
-    });
-
-    // Intersection Observer for scroll animations
-    const observerOptions = {
-        root: null,
-        rootMargin: '0px',
-        threshold: 0.15
-    };
-
-    const observer = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, observerOptions);
-
-    fadeElements.forEach(el => observer.observe(el));
-
-    // FormSubmit AJAX Interaction Handler
-    const contactForm = document.getElementById('contactForm');
-    if (contactForm) {
-        contactForm.addEventListener('submit', async (e) => {
-            e.preventDefault(); // Stop native HTML redirect
-            
-            const btn = contactForm.querySelector('button[type="submit"]');
-            const originalText = btn.innerHTML;
-            
-            // Loading UI state
-            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Sending...';
-            btn.disabled = true;
-
-            const formData = new FormData(contactForm);
-
-            try {
-                // Post to FormSubmit's powerful AJAX Endpoint natively
-                const response = await fetch('https://formsubmit.co/ajax/farhan.baloch9632@gmail.com', {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json' },
-                    body: formData
-                });
-
-                if (response.ok) {
-                    btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent Successfully!';
-                    btn.classList.replace('btn-teal', 'btn-outline');
-                    contactForm.reset();
-                } else {
-                    throw new Error('API Rejection Error');
-                }
-            } catch (error) {
-                btn.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Sending Failed';
-                btn.style.borderColor = '#ef4444';
-                btn.style.color = '#ef4444';
-                btn.classList.replace('btn-teal', 'btn-outline');
-            } finally {
-                // Return button to normal resting state after 4 seconds
-                setTimeout(() => {
-                    btn.innerHTML = originalText;
-                    btn.classList.replace('btn-outline', 'btn-teal');
-                    btn.style.borderColor = '';
-                    btn.style.color = '';
-                    btn.disabled = false;
-                }, 4000);
-            }
-        });
-    }
+// Manual pause remains in effect after pointer/focus leaves the strip.
+const toolkitStrip = document.querySelector('.stack-strip');
+const toolkitToggle = document.querySelector('.marquee-toggle');
+toolkitToggle.hidden = false;
+toolkitToggle.addEventListener('click', () => {
+  const paused = toolkitStrip.classList.toggle('paused');
+  toolkitToggle.setAttribute('aria-pressed', String(paused));
+  toolkitToggle.setAttribute('aria-label', paused ? 'Resume toolkit animation' : 'Pause toolkit animation');
+  toolkitToggle.textContent = paused ? '▶' : 'Ⅱ';
 });

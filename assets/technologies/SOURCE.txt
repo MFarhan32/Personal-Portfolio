@@ -1,0 +1,2 @@
+Technology icons: Devicon v2.17.0, https://github.com/devicons/devicon
+Icons are trademarks of their respective owners. See LICENSE.txt.
